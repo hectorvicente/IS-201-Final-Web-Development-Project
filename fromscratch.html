@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>League of Legends Worlds</title>
+    <!-- my own css file, no bootstrap on this page -->
+    <link rel="stylesheet" href="css/fromscratch.css">
+</head>
+<body>
+
+    <header id="top">
+        <h1>League of Legends World Championship</h1>
+        <p>The biggest stage in esports, and my favorite event of the year.</p>
+
+        <!-- links that jump to sections on this page -->
+        <nav>
+            <a href="#what">What is Worlds?</a>
+            <a href="#format">How it works</a>
+            <a href="#video">Format video</a>
+            <a href="#why">Why I love it</a>
+        </nav>
+    </header>
+
+    <main>
+        <section id="what">
+            <h2>What is Worlds?</h2>
+            <img src="assets/img/FakerWorlds.jpg" alt="Faker celebrating a League of Legends World Championship" class="trophy">
+            <p>
+                Every fall, the best League of Legends teams from around the world meet at the
+                World Championship, better known as <strong>Worlds</strong>. The first one was held
+                in 2011 in Sweden, where Fnatic took the title. Today it is one of the most-watched
+                esports events on the planet, with stadium finals and millions of viewers online.
+            </p>
+            <p>
+                The winners lift the <strong>Summoner's Cup</strong>. Korea's T1, led by the legendary
+                mid laner Faker, has won it more times than any other team.
+            </p>
+        </section>
+
+        <section id="format">
+            <h2>How it works</h2>
+            <!-- ordered list with unordered lists inside -->
+            <ol>
+                <li>Qualify through a regional league
+                    <ul>
+                        <li>LCK (Korea)</li>
+                        <li>LPL (China)</li>
+                        <li>LEC (Europe)</li>
+                        <li>Plus leagues from the Americas and Asia-Pacific</li>
+                    </ul>
+                </li>
+                <li>Survive the Swiss Stage
+                    <ul>
+                        <li>Win 3 series to advance</li>
+                        <li>Lose 3 and you're eliminated</li>
+                    </ul>
+                </li>
+                <li>Win the Knockout Stage
+                    <ul>
+                        <li>Quarterfinals</li>
+                        <li>Semifinals</li>
+                        <li>The Final (best of five)</li>
+                    </ul>
+                </li>
+            </ol>
+        </section>
+
+        <section id="video">
+            <h2>Worlds 2026 Format Explained</h2>
+            <!-- youtube video (only plays once the site is online) -->
+            <iframe src="https://www.youtube.com/embed/H_B91cxvCRQ" title="Format Explainer | Worlds 2026" allowfullscreen></iframe>
+        </section>
+
+        <section id="why">
+            <h2>Why I love it</h2>
+            <p>
+                I've played League for years, and watching the best players in the world compete
+                is something else. Growing up playing competitve soccer and video games, I've
+                gained an appreciation for competitive games and talent. League of legends is one of
+                the hardest games in the world. Being able to watch the best in the world compete
+                is truly a great experience, as I get to learn from the best.
+                Every series is a mix of strategy, mechanics and teamwork, and
+                one fight can swing an entire tournament. Between the international rivalries, the
+                opening ceremonies, and the anthem songs that come out every year, Worlds feels
+                like the Super Bowl of esports.
+            </p>
+
+            <!-- interactive tableau graph (embed code from Tableau Public) -->
+            <div class='tableauPlaceholder' id='viz1797141506048' style='position: relative'><noscript><a href='#'><img alt='League of Legends Statistics Chart ' src='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;Le&#47;LeagueofLegendsStatisticsChart&#47;LoLChart&#47;1_rss.png' style='border: none' /></a></noscript><object class='tableauViz'  style='display:none;'><param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> <param name='embed_code_version' value='3' /> <param name='site_root' value='' /><param name='name' value='LeagueofLegendsStatisticsChart&#47;LoLChart' /><param name='tabs' value='no' /><param name='toolbar' value='yes' /><param name='static_image' value='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;Le&#47;LeagueofLegendsStatisticsChart&#47;LoLChart&#47;1.png' /> <param name='animate_transition' value='yes' /><param name='display_static_image' value='yes' /><param name='display_spinner' value='yes' /><param name='display_overlay' value='yes' /><param name='display_count' value='yes' /><param name='language' value='en-US' /></object></div>
+            <script type='text/javascript'>
+                var divElement = document.getElementById('viz1797141506048');
+                var vizElement = divElement.getElementsByTagName('object')[0];
+                vizElement.style.width='100%';vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                var scriptElement = document.createElement('script');
+                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+            </script>
+        </section>
+    </main>
+
+    <footer>
+        <a href="#top">Back to top</a>
+        <a href="index.html">To resume</a>
+        <a href="webapp.html">Snake Video Game</a>
+    </footer>
+
+    <!-- add later when webapp.html is in this folder:
+    <a href="webapp.html">Play Neon Snake</a>
+    -->
+
+</body>
+</html>

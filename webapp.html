@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Snake</title>
+<style>
+  :root {
+    --bg: #0b0d17;
+    --panel: #141829;
+    --border: #262c4a;
+    --accent: #39ff9f;
+    --pink: #ff3fa4;
+    --gold: #ffd23f;
+    --ice: #5ad1ff;
+    --purple: #b26bff;
+    --red: #ff4d6d;
+    --text: #e6e9f5;
+    --muted: #8a90a8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #1c2142, var(--bg) 70%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 12px 40px;
+  }
+  a.back {
+    align-self: flex-start;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+  }
+  a.back:hover { color: var(--accent); }
+  h1 {
+    margin: 6px 0 4px;
+    font-size: 42px;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-shadow: 0 0 12px var(--accent), 0 0 28px rgba(57,255,159,.5);
+  }
+  .subtitle { color: var(--muted); margin: 0 0 18px; }
+
+  .layout {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .board-wrap {
+    position: relative;
+    width: min(528px, 94vw);
+    aspect-ratio: 1 / 1;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 0 30px rgba(57,255,159,.15);
+    overflow: hidden;
+    background: #070912;
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    background: rgba(7,9,18,.82);
+    backdrop-filter: blur(3px);
+    padding: 20px;
+    transition: opacity .2s;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .overlay h2 { margin: 0 0 8px; font-size: 32px; color: var(--pink); text-shadow: 0 0 12px var(--pink); }
+  .overlay p { margin: 4px 0; color: var(--text); }
+  .overlay .hint { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .new-best { color: var(--gold); font-weight: bold; text-shadow: 0 0 10px var(--gold); }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+  }
+  .btn-main {
+    margin-top: 16px;
+    padding: 12px 34px;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    background: var(--accent);
+    color: #04140c;
+    box-shadow: 0 0 18px rgba(57,255,159,.6);
+  }
+  .btn-main:hover { transform: scale(1.05); }
+
+  .panel {
+    width: min(280px, 94vw);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat {
+    background: #0e1120;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat .value { font-size: 24px; font-weight: bold; }
+  #score { color: var(--accent); }
+  #best { color: var(--gold); }
+
+  .bar-label { font-size: 12px; color: var(--muted); margin: 12px 0 4px; display: flex; justify-content: space-between; }
+  .bar { height: 8px; background: #0e1120; border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; border-radius: 4px; transition: width .1s linear; }
+  #comboFill { background: linear-gradient(90deg, var(--pink), var(--gold)); }
+  #slowFill { background: var(--ice); }
+
+  h3 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+  label { display: block; font-size: 13px; margin-bottom: 8px; }
+  select {
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px;
+    background: #0e1120;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  select:disabled { opacity: .5; }
+
+  .legend { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+  .legend li { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+
+  .keys { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  kbd {
+    background: #0e1120; border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 6px; color: var(--text); font-size: 12px;
+  }
+  .toggle-row { display: flex; gap: 8px; margin-top: 10px; }
+  .toggle-row button {
+    flex: 1; padding: 8px; background: #0e1120; color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .toggle-row button:hover { border-color: var(--accent); }
+
+  /* on-screen d-pad for phones */
+  .dpad { display: none; margin-top: 16px; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; }
+  .dpad button { height: 56px; background: var(--panel); color: var(--accent); border: 1px solid var(--border); font-size: 22px; }
+  .dpad button:active { background: var(--accent); color: #000; }
+  @media (max-width: 700px), (pointer: coarse) { .dpad { display: grid; } }
+</style>
+</head>
+<body>
+
+<a class="back" href="fromscratch.html">&larr; Back to Scratch Page</a>
+<h1>NEON SNAKE</h1>
+<p class="subtitle">Eat, chain combos, and grab power-ups before they disappear.</p>
+
+<div class="layout">
+  <div>
+    <div class="board-wrap">
+      <canvas id="board" width="528" height="528"></canvas>
+      <div class="overlay" id="overlay">
+        <h2 id="ovTitle">Ready?</h2>
+        <div id="ovBody"><p>Pick a mode and speed on the right, then hit play.</p></div>
+        <button class="btn-main" id="playBtn">PLAY</button>
+        <p class="hint">Enter to start &middot; Space to pause</p>
+      </div>
+    </div>
+    <div class="dpad">
+      <span></span><button data-dir="up">&#9650;</button><span></span>
+      <button data-dir="left">&#9664;</button><button id="dpadPause">&#10074;&#10074;</button><button data-dir="right">&#9654;</button>
+      <span></span><button data-dir="down">&#9660;</button><span></span>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <div class="stats">
+      <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+      <div class="stat"><div class="label">Best</div><div class="value" id="best">0</div></div>
+      <div class="stat"><div class="label">Length</div><div class="value" id="length">3</div></div>
+      <div class="stat"><div class="label">Level</div><div class="value" id="level">1</div></div>
+    </div>
+
+    <div class="bar-label"><span>Combo</span><span id="multText">x1</span></div>
+    <div class="bar"><div id="comboFill"></div></div>
+    <div class="bar-label"><span>Slow-mo</span><span id="slowText">off</span></div>
+    <div class="bar"><div id="slowFill"></div></div>
+
+    <h3>Settings</h3>
+    <label>Mode
+      <select id="modeSel">
+        <option value="classic">Classic: walls are deadly</option>
+        <option value="portal">Portal: wrap through walls</option>
+        <option value="maze">Maze: walls + obstacles</option>
+      </select>
+    </label>
+    <label>Speed
+      <select id="speedSel">
+        <option value="140">Chill</option>
+        <option value="105" selected>Normal</option>
+        <option value="75">Insane</option>
+      </select>
+    </label>
+    <div class="toggle-row">
+      <button id="muteBtn">🔊 Sound on</button>
+      <button id="gridBtn">Grid: on</button>
+    </div>
+
+    <h3>Food</h3>
+    <ul class="legend">
+      <li><span class="dot" style="background:var(--red)"></span>Apple: +10, grow 1</li>
+      <li><span class="dot" style="background:var(--gold)"></span>Gold: +50, grow 3 (disappears)</li>
+      <li><span class="dot" style="background:var(--ice)"></span>Ice: slow-motion for 6s</li>
+      <li><span class="dot" style="background:var(--purple)"></span>Shrink: +15, lose 3 segments</li>
+    </ul>
+
+    <h3>Controls</h3>
+    <div class="keys">
+      <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move<br>
+      <kbd>Space</kbd> / <kbd>P</kbd> pause &nbsp; <kbd>Enter</kbd> start<br>
+      Swipe on the board on phones.<br>
+      Eat again within 2.5s to build a combo (up to x5).
+    </div>
+  </aside>
+</div>
+
+<script>
+/* ======================= SETUP ======================= */
+const COLS = 22, ROWS = 22, CELL = 24;
+const COMBO_WINDOW = 2500;   // ms to keep a combo alive
+const SLOW_TIME = 6000;      // ms of slow-motion from ice
+const MAX_MULT = 5;
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const DIRS = {
+  up:    { x: 0,  y: -1 },
+  down:  { x: 0,  y: 1 },
+  left:  { x: -1, y: 0 },
+  right: { x: 1,  y: 0 }
+};
+
+const FOOD = {
+  apple:  { color: '#ff4d6d', points: 10, grow: 1, life: null },
+  gold:   { color: '#ffd23f', points: 50, grow: 3, life: 6000, symbol: '★' },
+  ice:    { color: '#5ad1ff', points: 5,  grow: 0, life: 8000, symbol: '❄' },
+  shrink: { color: '#b26bff', points: 15, grow: 0, life: 8000, symbol: '−' }
+};
+
+let snake, dir, dirQueue, grow, foods, obstacles, obstacleSet;
+let score, mult, lastEat, applesEaten, gameTime, slowUntil, mode, baseTick;
+let state = 'menu';          // menu | playing | paused | over
+let acc = 0, lastTs = 0, shake = 0;
+let particles = [], floaters = [];
+let soundOn = true, showGrid = true;
+
+const key = (x, y) => x + ',' + y;
+const bestKey = () => 'neonSnakeBest_' + $('modeSel').value;
+const getBest = () => +(localStorage.getItem(bestKey()) || 0);
+
+/* ======================= SOUND ======================= */
+let audioCtx = null;
+function beep(freq, dur = 0.08, type = 'square', vol = 0.06) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* audio not available */ }
+}
+
+/* ======================= GAME SETUP ======================= */
+function buildMaze() {
+  const cells = [];
+  const hLine = (y, x1, x2) => { for (let x = x1; x <= x2; x++) cells.push({ x, y }); };
+  const vLine = (x, y1, y2) => { for (let y = y1; y <= y2; y++) cells.push({ x, y }); };
+  // four corner brackets + a center cross gap left open for the start row
+  hLine(4, 4, 8);  hLine(4, 13, 17);
+  hLine(17, 4, 8); hLine(17, 13, 17);
+  vLine(4, 5, 7);  vLine(17, 5, 7);
+  vLine(4, 14, 16); vLine(17, 14, 16);
+  vLine(11, 7, 9); vLine(11, 13, 15);
+  return cells;
+}
+
+function reset() {
+  mode = $('modeSel').value;
+  baseTick = +$('speedSel').value;
+  snake = [{ x: 7, y: 11 }, { x: 6, y: 11 }, { x: 5, y: 11 }];
+  dir = DIRS.right;
+  dirQueue = [];
+  grow = 0;
+  score = 0;
+  mult = 1;
+  lastEat = -99999;
+  applesEaten = 0;
+  gameTime = 0;
+  slowUntil = 0;
+  acc = 0;
+  particles = [];
+  floaters = [];
+  obstacles = mode === 'maze' ? buildMaze() : [];
+  obstacleSet = new Set(obstacles.map(o => key(o.x, o.y)));
+  foods = [];
+  spawnFood('apple');
+  updateHUD();
+}
+
+function isFree(x, y) {
+  if (obstacleSet.has(key(x, y))) return false;
+  if (snake.some(s => s.x === x && s.y === y)) return false;
+  if (foods.some(f => f.x === x && f.y === y)) return false;
+  return true;
+}
+
+function spawnFood(type) {
+  const free = [];
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++)
+      if (isFree(x, y)) free.push({ x, y });
+  if (!free.length) return;
+  const spot = free[Math.floor(Math.random() * free.length)];
+  const life = FOOD[type].life;
+  foods.push({ ...spot, type, born: gameTime, expires: life ? gameTime + life : null });
+}
+
+function currentTick() {
+  const sped = Math.max(45, baseTick - Math.floor(applesEaten / 5) * 5);
+  return gameTime < slowUntil ? sped * 1.7 : sped;
+}
+
+/* ======================= GAME LOGIC ======================= */
+function step() {
+  if (dirQueue.length) dir = dirQueue.shift();
+
+  const head = snake[0];
+  let nx = head.x + dir.x;
+  let ny = head.y + dir.y;
+
+  if (mode === 'portal') {
+    nx = (nx + COLS) % COLS;
+    ny = (ny + ROWS) % ROWS;
+  } else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) {
+    return die();
+  }
+  if (obstacleSet.has(key(nx, ny))) return die();
+
+  // the tail moves out of the way unless we're growing
+  const body = grow > 0 ? snake : snake.slice(0, -1);
+  if (body.some(s => s.x === nx && s.y === ny)) return die();
+
+  snake.unshift({ x: nx, y: ny });
+  if (grow > 0) grow--; else snake.pop();
+
+  const i = foods.findIndex(f => f.x === nx && f.y === ny);
+  if (i >= 0) eat(foods[i], i);
+}
+
+function eat(food, index) {
+  foods.splice(index, 1);
+  const info = FOOD[food.type];
+
+  mult = (gameTime - lastEat < COMBO_WINDOW) ? Math.min(mult + 1, MAX_MULT) : 1;
+  lastEat = gameTime;
+
+  const pts = info.points * mult;
+  score += pts;
+  grow += info.grow;
+
+  if (food.type === 'ice') {
+    slowUntil = gameTime + SLOW_TIME;
+    beep(300, 0.25, 'sine', 0.08);
+  } else if (food.type === 'shrink') {
+    const remove = Math.min(3, snake.length - 3);
+    for (let r = 0; r < remove; r++) {
+      const tail = snake.pop();
+      burst(tail.x, tail.y, info.color, 6);
+    }
+    beep(200, 0.15, 'sawtooth');
+  } else if (food.type === 'gold') {
+    beep(880, 0.08); setTimeout(() => beep(1320, 0.12), 80);
+  } else {
+    beep(520 + mult * 80, 0.07);
+  }
+
+  burst(food.x, food.y, info.color, food.type === 'apple' ? 14 : 26);
+  floaters.push({
+    x: food.x * CELL + CELL / 2, y: food.y * CELL,
+    text: '+' + pts + (mult > 1 ? ' x' + mult : ''),
+    color: info.color, life: 900
+  });
+
+  if (food.type === 'apple') {
+    applesEaten++;
+    spawnFood('apple');
+    const has = t => foods.some(f => f.type === t);
+    if (!has('gold')   && Math.random() < 0.18) spawnFood('gold');
+    if (!has('ice')    && Math.random() < 0.12) spawnFood('ice');
+    if (!has('shrink') && snake.length > 8 && Math.random() < 0.12) spawnFood('shrink');
+    if (applesEaten % 5 === 0) beep(660, 0.2, 'triangle', 0.08); // level up
+  }
+  updateHUD();
+}
+
+function die() {
+  state = 'over';
+  shake = 14;
+  snake.forEach((s, i) => { if (i % 2 === 0) burst(s.x, s.y, '#39ff9f', 4); });
+  beep(160, 0.4, 'sawtooth', 0.08);
+
+  const best = getBest();
+  const isBest = score > best;
+  if (isBest) localStorage.setItem(bestKey(), score);
+  updateHUD();
+
+  showOverlay('Game Over',
+    `<p>Score: <b>${score}</b> &middot; Length: <b>${snake.length}</b></p>` +
+    (isBest ? '<p class="new-best">★ NEW BEST! ★</p>' : `<p>Best: ${Math.max(best, score)}</p>`),
+    'PLAY AGAIN');
+}
+
+function startGame() {
+  reset();
+  state = 'playing';
+  hideOverlay();
+  setSettingsEnabled(false);
+  beep(440, 0.08); setTimeout(() => beep(660, 0.1), 90);
+}
+
+function togglePause() {
+  if (state === 'playing') {
+    state = 'paused';
+    showOverlay('Paused', '<p>Take a breather.</p>', 'RESUME');
+  } else if (state === 'paused') {
+    state = 'playing';
+    hideOverlay();
+  }
+}
+
+/* ======================= EFFECTS ======================= */
+function burst(cx, cy, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 0.05 + Math.random() * 0.15;
+    particles.push({
+      x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 500 + Math.random() * 400, max: 900, color
+    });
+  }
+}
+
+function updateEffects(dt) {
+  particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt; });
+  particles = particles.filter(p => p.life > 0);
+  floaters.forEach(f => { f.y -= dt * 0.04; f.life -= dt; });
+  floaters = floaters.filter(f => f.life > 0);
+  shake *= 0.88;
+  if (shake < 0.3) shake = 0;
+}
+
+/* ======================= DRAWING ======================= */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function draw(ts) {
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+  // background
+  ctx.fillStyle = '#070912';
+  ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+  if (showGrid) {
+    ctx.fillStyle = 'rgba(120,140,220,0.12)';
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        ctx.fillRect(x * CELL + CELL / 2 - 1, y * CELL + CELL / 2 - 1, 2, 2);
+  }
+  // portal mode: glowing dashed border
+  if (mode === 'portal') {
+    ctx.strokeStyle = 'rgba(90,209,255,0.5)';
+    ctx.setLineDash([8, 8]);
+    ctx.lineDashOffset = -ts / 40;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, canvas.width - 3, canvas.height - 3);
+    ctx.setLineDash([]);
+  }
+
+  // obstacles
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = '#ff3fa4';
+  ctx.fillStyle = '#ff3fa4';
+  obstacles.forEach(o => { roundRect(o.x * CELL + 2, o.y * CELL + 2, CELL - 4, CELL - 4, 4); ctx.fill(); });
+
+  // food
+  foods.forEach(f => {
+    const info = FOOD[f.type];
+    const cx = f.x * CELL + CELL / 2, cy = f.y * CELL + CELL / 2;
+    const pulse = 1 + Math.sin(ts / 150 + f.x) * 0.1;
+    let r = (CELL / 2 - 4) * pulse;
+
+    // blink when about to expire
+    if (f.expires && f.expires - gameTime < 1500 && Math.floor(ts / 100) % 2) return;
+
+    ctx.shadowColor = info.color;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = info.color;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+    if (f.type === 'apple') {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#39ff9f';
+      ctx.beginPath(); ctx.ellipse(cx + 3, cy - r, 4, 2, -0.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0b0d17';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(info.symbol, cx, cy + 1);
+      // timer ring
+      const left = Math.max(0, (f.expires - gameTime) / info.life);
+      ctx.strokeStyle = info.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, CELL / 2 + 1, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+      ctx.stroke();
+    }
+  });
+
+  // snake
+  const slowed = gameTime < slowUntil;
+  for (let i = snake.length - 1; i >= 0; i--) {
+    const s = snake[i];
+    const t = i / Math.max(1, snake.length - 1);
+    const hue = slowed ? 195 : 150 + t * 40;
+    const light = 60 - t * 25;
+    ctx.fillStyle = `hsl(${hue},100%,${light}%)`;
+    ctx.shadowColor = `hsl(${hue},100%,50%)`;
+    ctx.shadowBlur = i === 0 ? 20 : 8;
+    const pad = i === 0 ? 1 : 2 + t * 2;
+    roundRect(s.x * CELL + pad, s.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 7);
+    ctx.fill();
+  }
+
+  // eyes
+  if (snake.length) {
+    ctx.shadowBlur = 0;
+    const h = snake[0];
+    const cx = h.x * CELL + CELL / 2, cy = h.y * CELL + CELL / 2;
+    const px = -dir.y, py = dir.x; // perpendicular
+    [-1, 1].forEach(side => {
+      const ex = cx + dir.x * 4 + px * 5 * side;
+      const ey = cy + dir.y * 4 + py * 5 * side;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.arc(ex + dir.x * 1.2, ey + dir.y * 1.2, 1.6, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  // particles
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  });
+  ctx.globalAlpha = 1;
+
+  // floating score text
+  ctx.shadowBlur = 6;
+  ctx.font = 'bold 15px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  floaters.forEach(f => {
+    ctx.globalAlpha = Math.min(1, f.life / 400);
+    ctx.fillStyle = f.color;
+    ctx.shadowColor = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/* ======================= HUD / UI ======================= */
+function updateHUD() {
+  $('score').textContent = score;
+  $('best').textContent = Math.max(getBest(), score);
+  $('length').textContent = snake.length;
+  $('level').textContent = 1 + Math.floor(applesEaten / 5);
+  $('multText').textContent = 'x' + mult;
+}
+
+function updateBars() {
+  const comboLeft = Math.max(0, 1 - (gameTime - lastEat) / COMBO_WINDOW);
+  $('comboFill').style.width = (comboLeft * 100) + '%';
+  const slowLeft = Math.max(0, (slowUntil - gameTime) / SLOW_TIME);
+  $('slowFill').style.width = (slowLeft * 100) + '%';
+  $('slowText').textContent = slowLeft > 0 ? ((slowUntil - gameTime) / 1000).toFixed(1) + 's' : 'off';
+}
+
+function showOverlay(title, html, btnText) {
+  $('ovTitle').textContent = title;
+  $('ovBody').innerHTML = html;
+  $('playBtn').textContent = btnText;
+  $('overlay').classList.remove('hidden');
+  if (state !== 'paused') setSettingsEnabled(true);
+}
+function hideOverlay() { $('overlay').classList.add('hidden'); }
+function setSettingsEnabled(on) { $('modeSel').disabled = !on; $('speedSel').disabled = !on; }
+
+/* ======================= INPUT ======================= */
+function queueDir(name) {
+  if (state !== 'playing') return;
+  const next = DIRS[name];
+  const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+  if (next.x === -last.x && next.y === -last.y) return;   // no reversing
+  if (next === last) return;
+  if (dirQueue.length < 3) dirQueue.push(next);
+}
+
+const KEYMAP = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  w: 'up', s: 'down', a: 'left', d: 'right',
+  W: 'up', S: 'down', A: 'left', D: 'right'
+};
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if (KEYMAP[e.key]) { e.preventDefault(); queueDir(KEYMAP[e.key]); }
+  else if (e.key === ' ' || e.key === 'p' || e.key === 'P') {
+    e.preventDefault();
+    if (state === 'playing' || state === 'paused') togglePause();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (state === 'menu' || state === 'over') startGame();
+    else if (state === 'paused') togglePause();
+  }
+});
+
+$('playBtn').addEventListener('click', () => {
+  if (state === 'paused') togglePause(); else startGame();
+});
+
+// swipe controls
+let touchStart = null;
+canvas.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  touchStart = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+canvas.addEventListener('touchend', e => {
+  if (!touchStart) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 20) {
+    queueDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  }
+  touchStart = null;
+});
+
+document.querySelectorAll('.dpad [data-dir]').forEach(btn =>
+  btn.addEventListener('click', () => queueDir(btn.dataset.dir)));
+$('dpadPause').addEventListener('click', () => {
+  if (state === 'playing' || state === 'paused') togglePause();
+  else startGame();
+});
+
+$('muteBtn').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('muteBtn').textContent = soundOn ? '🔊 Sound on' : '🔇 Muted';
+});
+$('gridBtn').addEventListener('click', () => {
+  showGrid = !showGrid;
+  $('gridBtn').textContent = 'Grid: ' + (showGrid ? 'on' : 'off');
+});
+$('modeSel').addEventListener('change', () => { reset(); });
+$('speedSel').addEventListener('change', () => { reset(); });
+
+/* ======================= MAIN LOOP ======================= */
+function loop(ts) {
+  const dt = Math.min(50, ts - (lastTs || ts));
+  lastTs = ts;
+
+  if (state === 'playing') {
+    gameTime += dt;
+    acc += dt;
+    let tick = currentTick();
+    while (acc >= tick && state === 'playing') {
+      acc -= tick;
+      step();
+      tick = currentTick();
+    }
+    // remove expired power-ups
+    foods = foods.filter(f => {
+      if (f.expires && gameTime > f.expires) { burst(f.x, f.y, FOOD[f.type].color, 6); return false; }
+      return true;
+    });
+    if (mult > 1 && gameTime - lastEat > COMBO_WINDOW) { mult = 1; updateHUD(); }
+    updateBars();
+  }
+
+  updateEffects(dt);
+  draw(ts);
+  requestAnimationFrame(loop);
+}
+
+reset();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
