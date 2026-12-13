@@ -242,8 +242,13 @@ const COMBO_WINDOW = 2500;   // ms to keep a combo alive
 const SLOW_TIME = 6000;      // ms of slow-motion from ice
 const MAX_MULT = 5;
 
+const W = COLS * CELL, H = ROWS * CELL;
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
+// render at the screen's real pixel density so the snake looks crisp
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+canvas.width = W * DPR;
+canvas.height = H * DPR;
 const $ = id => document.getElementById(id);
 
 const DIRS = {
@@ -260,7 +265,7 @@ const FOOD = {
   shrink: { color: '#b26bff', points: 15, grow: 0, life: 8000, symbol: '−' }
 };
 
-let snake, dir, dirQueue, grow, foods, obstacles, obstacleSet;
+let snake, prevSnake, dir, dirQueue, grow, foods, obstacles, obstacleSet;
 let score, mult, lastEat, applesEaten, gameTime, slowUntil, mode, baseTick;
 let state = 'menu';          // menu | playing | paused | over
 let acc = 0, lastTs = 0, shake = 0;
@@ -307,6 +312,7 @@ function reset() {
   mode = $('modeSel').value;
   baseTick = +$('speedSel').value;
   snake = [{ x: 7, y: 11 }, { x: 6, y: 11 }, { x: 5, y: 11 }];
+  prevSnake = snake.map(s => ({ ...s }));
   dir = DIRS.right;
   dirQueue = [];
   grow = 0;
@@ -351,6 +357,8 @@ function currentTick() {
 
 /* ======================= GAME LOGIC ======================= */
 function step() {
+  // remember where every segment was, so drawing can glide between cells
+  prevSnake = snake.map(s => ({ ...s }));
   if (dirQueue.length) dir = dirQueue.shift();
 
   const head = snake[0];
@@ -490,14 +498,142 @@ function roundRect(x, y, w, h, r) {
   ctx.closePath();
 }
 
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// Pixel position of every segment, blended between its old and new cell.
+function snakePoints(alpha) {
+  const pts = [];
+  for (let i = 0; i < snake.length; i++) {
+    const cur = snake[i];
+    const prev = prevSnake[i] || cur;
+    let px = prev.x, py = prev.y;
+    // portal wrap: slide in from just off the edge instead of across the board
+    if (px - cur.x > 1) px -= COLS; else if (cur.x - px > 1) px += COLS;
+    if (py - cur.y > 1) py -= ROWS; else if (cur.y - py > 1) py += ROWS;
+    pts.push({
+      x: (lerp(px, cur.x, alpha) + 0.5) * CELL,
+      y: (lerp(py, cur.y, alpha) + 0.5) * CELL
+    });
+  }
+  return pts;
+}
+
+// Move point p by a board width/height so it sits next to ref (for wrapping).
+function nearTo(p, ref) {
+  let x = p.x, y = p.y;
+  if (x - ref.x > W / 2) x -= W; else if (ref.x - x > W / 2) x += W;
+  if (y - ref.y > H / 2) y -= H; else if (ref.y - y > H / 2) y += H;
+  return { x, y };
+}
+
+function drawSnake(ts) {
+  if (!snake.length) return;
+  const tick = currentTick();
+  const alpha = Math.min(1, Math.max(0, acc / tick));
+  const pts = snakePoints(alpha);
+  const n = pts.length;
+  const slowed = gameTime < slowUntil;
+  const widthAt = i => {
+    const t = i / Math.max(1, n - 1);
+    return CELL * (0.78 - 0.42 * Math.pow(t, 1.4));
+  };
+  const colorAt = (i, lightBoost = 0) => {
+    const t = i / Math.max(1, n - 1);
+    const hue = slowed ? 195 : 150 + t * 40;
+    return `hsl(${hue},100%,${55 - t * 22 + lightBoost}%)`;
+  };
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // build the list of line pieces (head -> tail), patching portal wraps
+  const pieces = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (Math.abs(a.x - b.x) > W / 2 || Math.abs(a.y - b.y) > H / 2) {
+      pieces.push({ i, a, b: nearTo(b, a) });
+      pieces.push({ i, a: nearTo(a, b), b });
+    } else {
+      pieces.push({ i, a, b });
+    }
+  }
+
+  // 1) one soft glow pass for the whole body (cheap: a single shadowed path)
+  ctx.shadowColor = slowed ? 'hsl(195,100%,50%)' : 'hsl(155,100%,50%)';
+  ctx.shadowBlur = 16;
+  ctx.strokeStyle = colorAt(0);
+  ctx.lineWidth = CELL * 0.6;
+  ctx.beginPath();
+  pieces.forEach(p => { ctx.moveTo(p.a.x, p.a.y); ctx.lineTo(p.b.x, p.b.y); });
+  if (n === 1) { ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[0].x + 0.1, pts[0].y); }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // 2) the body itself, tail first so it tapers smoothly toward the head
+  for (let k = pieces.length - 1; k >= 0; k--) {
+    const p = pieces[k];
+    ctx.strokeStyle = colorAt(p.i);
+    ctx.lineWidth = widthAt(p.i);
+    ctx.beginPath(); ctx.moveTo(p.a.x, p.a.y); ctx.lineTo(p.b.x, p.b.y); ctx.stroke();
+  }
+  // 3) shiny stripe down the back for a rounded, tube-like look
+  ctx.globalAlpha = 0.35;
+  for (let k = pieces.length - 1; k >= 0; k--) {
+    const p = pieces[k];
+    ctx.strokeStyle = colorAt(p.i, 30);
+    ctx.lineWidth = widthAt(p.i) * 0.3;
+    ctx.beginPath(); ctx.moveTo(p.a.x, p.a.y); ctx.lineTo(p.b.x, p.b.y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // 4) head, facing the way it is actually travelling
+  const h = pts[0];
+  let hx = dir.x, hy = dir.y;
+  if (n > 1) {
+    const nb = nearTo(pts[1], h);
+    const dx = h.x - nb.x, dy = h.y - nb.y, len = Math.hypot(dx, dy);
+    if (len > 0.5) { hx = dx / len; hy = dy / len; }
+  }
+  const px = -hy, py = hx; // perpendicular
+  const hr = CELL * 0.46;
+
+  // flickering tongue
+  if (state === 'playing' && Math.sin(ts / 90) > 0.4) {
+    const tx = h.x + hx * (hr + 6), ty = h.y + hy * (hr + 6);
+    ctx.strokeStyle = '#ff4d6d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(h.x + hx * hr, h.y + hy * hr);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(tx + hx * 3 + px * 3, ty + hy * 3 + py * 3);
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx + hx * 3 - px * 3, ty + hy * 3 - py * 3);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = colorAt(0, 5);
+  ctx.beginPath();
+  ctx.ellipse(h.x + hx * 1.5, h.y + hy * 1.5, hr * 1.08, hr * 0.95, Math.atan2(hy, hx), 0, Math.PI * 2);
+  ctx.fill();
+
+  [-1, 1].forEach(side => {
+    const ex = h.x + hx * 4 + px * 5.5 * side;
+    const ey = h.y + hy * 4 + py * 5.5 * side;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(ex, ey, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(ex + hx * 1.3, ey + hy * 1.3, 1.7, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
 function draw(ts) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.save();
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (shake) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
 
   // background
   ctx.fillStyle = '#070912';
-  ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+  ctx.fillRect(-20, -20, W + 40, H + 40);
   if (showGrid) {
     ctx.fillStyle = 'rgba(120,140,220,0.12)';
     for (let y = 0; y < ROWS; y++)
@@ -510,15 +646,19 @@ function draw(ts) {
     ctx.setLineDash([8, 8]);
     ctx.lineDashOffset = -ts / 40;
     ctx.lineWidth = 3;
-    ctx.strokeRect(1.5, 1.5, canvas.width - 3, canvas.height - 3);
+    ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
     ctx.setLineDash([]);
   }
 
-  // obstacles
-  ctx.shadowBlur = 12;
-  ctx.shadowColor = '#ff3fa4';
-  ctx.fillStyle = '#ff3fa4';
-  obstacles.forEach(o => { roundRect(o.x * CELL + 2, o.y * CELL + 2, CELL - 4, CELL - 4, 4); ctx.fill(); });
+  // obstacles (one combined path = one glow calculation instead of dozens)
+  if (obstacles.length) {
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = '#ff3fa4';
+    ctx.fillStyle = '#ff3fa4';
+    ctx.beginPath();
+    obstacles.forEach(o => ctx.rect(o.x * CELL + 2, o.y * CELL + 2, CELL - 4, CELL - 4));
+    ctx.fill();
+  }
 
   // food
   foods.forEach(f => {
@@ -556,44 +696,18 @@ function draw(ts) {
   });
 
   // snake
-  const slowed = gameTime < slowUntil;
-  for (let i = snake.length - 1; i >= 0; i--) {
-    const s = snake[i];
-    const t = i / Math.max(1, snake.length - 1);
-    const hue = slowed ? 195 : 150 + t * 40;
-    const light = 60 - t * 25;
-    ctx.fillStyle = `hsl(${hue},100%,${light}%)`;
-    ctx.shadowColor = `hsl(${hue},100%,50%)`;
-    ctx.shadowBlur = i === 0 ? 20 : 8;
-    const pad = i === 0 ? 1 : 2 + t * 2;
-    roundRect(s.x * CELL + pad, s.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 7);
-    ctx.fill();
-  }
+  ctx.shadowBlur = 0;
+  drawSnake(ts);
 
-  // eyes
-  if (snake.length) {
-    ctx.shadowBlur = 0;
-    const h = snake[0];
-    const cx = h.x * CELL + CELL / 2, cy = h.y * CELL + CELL / 2;
-    const px = -dir.y, py = dir.x; // perpendicular
-    [-1, 1].forEach(side => {
-      const ex = cx + dir.x * 4 + px * 5 * side;
-      const ey = cy + dir.y * 4 + py * 5 * side;
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#000';
-      ctx.beginPath(); ctx.arc(ex + dir.x * 1.2, ey + dir.y * 1.2, 1.6, 0, Math.PI * 2); ctx.fill();
-    });
-  }
-
-  // particles
+  // particles (additive blending gives a glow without costly shadows)
+  ctx.shadowBlur = 0;
+  ctx.globalCompositeOperation = 'lighter';
   particles.forEach(p => {
     ctx.globalAlpha = Math.max(0, p.life / p.max);
     ctx.fillStyle = p.color;
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
   });
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
 
   // floating score text
